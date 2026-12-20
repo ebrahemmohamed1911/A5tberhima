@@ -6,36 +6,84 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A5tberhima</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
-body{font-family:Arial;background:#f1f5f9;margin:0;padding:20px}
-.box{max-width:440px;margin:45px auto;background:white;padding:25px;border-radius:16px;box-shadow:0 5px 20px #0001}
+body{
+  font-family:Arial;
+  background:#f1f5f9;
+  margin:0;
+  padding:20px;
+}
+.box{
+  max-width:480px;
+  margin:35px auto;
+  background:white;
+  padding:24px;
+  border-radius:16px;
+  box-shadow:0 5px 20px #0001;
+}
 h2{text-align:center;color:#174477}
 p{text-align:center;color:#555;line-height:1.8}
-input,select,button{width:100%;padding:14px;margin:9px 0;border:1px solid #ddd;border-radius:9px;font-size:16px}
-button{background:#174477;color:white;border:0;font-weight:bold;cursor:pointer}
+input,select,button{
+  width:100%;
+  padding:14px;
+  margin:9px 0;
+  border:1px solid #ddd;
+  border-radius:9px;
+  font-size:16px;
+}
+button{
+  background:#174477;
+  color:white;
+  border:0;
+  font-weight:bold;
+  cursor:pointer;
+}
 button:disabled{opacity:.6}
-#message{white-space:pre-wrap;overflow-wrap:anywhere}
+#message,#subjectMessage{
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.subject{
+  background:#eef4fb;
+  border:1px solid #d5e3f3;
+  padding:15px;
+  border-radius:10px;
+  margin:10px 0;
+  color:#174477;
+  font-weight:bold;
+}
+.hidden{display:none}
 </style>
 </head>
+
 <body>
+
 <div class="box">
-<h2>📚 A5tberhima</h2>
-<p>منصة الاختبارات التجريبية</p>
+  <h2>📚 A5tberhima</h2>
+  <p>منصة الاختبارات التجريبية</p>
 
-<input id="fullName" placeholder="الاسم بالكامل">
+  <input id="fullName" placeholder="الاسم بالكامل">
 
-<select id="cohort">
-<option value="">اختر الفرقة</option>
-<option value="الفرقة الأولى">الفرقة الأولى</option>
-<option value="الفرقة الثانية">الفرقة الثانية</option>
-<option value="الفرقة الثالثة">الفرقة الثالثة</option>
-</select>
+  <select id="cohort">
+    <option value="">اختر الفرقة</option>
+    <option value="الفرقة الأولى">الفرقة الأولى</option>
+    <option value="الفرقة الثانية">الفرقة الثانية</option>
+    <option value="الفرقة الثالثة">الفرقة الثالثة</option>
+  </select>
 
-<input id="activationCode" type="password" placeholder="كود التفعيل">
+  <input id="activationCode" type="password" placeholder="كود التفعيل">
 
-<button id="loginBtn">تسجيل الدخول</button>
-<p id="message"></p>
+  <button id="loginBtn">تسجيل الدخول</button>
+  <p id="message"></p>
+</div>
+
+<div class="box hidden" id="subjectsBox">
+  <h2>📚 المواد الدراسية</h2>
+  <p id="studentWelcome"></p>
+  <p id="subjectMessage">جاري تحميل المواد...</p>
+  <div id="subjectsList"></div>
 </div>
 
 <script>
@@ -46,84 +94,143 @@ const SUPABASE_PUBLISHABLE_KEY =
 "sb_publishable_YwGk6hJa7crG11XQeZZ_3Q_gNloCS12";
 
 const client = supabase.createClient(
-SUPABASE_URL,
-SUPABASE_PUBLISHABLE_KEY
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY
 );
 
 const button = document.getElementById("loginBtn");
 const message = document.getElementById("message");
+const subjectsBox = document.getElementById("subjectsBox");
+const subjectsList = document.getElementById("subjectsList");
+const subjectMessage = document.getElementById("subjectMessage");
 
 button.addEventListener("click", async function(){
 
-const fullName = document.getElementById("fullName").value.trim();
-const cohortName = document.getElementById("cohort").value;
-const activationCode = document.getElementById("activationCode").value.trim();
+  const fullName =
+    document.getElementById("fullName").value.trim();
 
-if(!fullName || !cohortName || !activationCode){
-message.textContent = "من فضلك أكمل جميع البيانات";
-return;
-}
+  const cohortName =
+    document.getElementById("cohort").value;
 
-button.disabled = true;
-message.textContent = "جاري تسجيل الدخول...";
+  const activationCode =
+    document.getElementById("activationCode").value.trim();
 
-try{
+  if(!fullName || !cohortName || !activationCode){
+    message.textContent = "من فضلك أكمل جميع البيانات";
+    return;
+  }
 
-let {data: sessionData,error: sessionError} =
-await client.auth.getSession();
+  button.disabled = true;
+  message.textContent = "جاري تسجيل الدخول...";
+  subjectsBox.classList.add("hidden");
+  subjectsList.replaceChildren();
 
-if(sessionError) throw sessionError;
+  try{
 
-if(!sessionData.session){
-const {error} = await client.auth.signInAnonymously();
-if(error) throw error;
-}
+    let {data:sessionData,error:sessionError} =
+      await client.auth.getSession();
 
-const {data: currentSession,error: currentError} =
-await client.auth.getSession();
+    if(sessionError) throw sessionError;
 
-if(currentError) throw currentError;
+    if(!sessionData.session){
+      const {error} = await client.auth.signInAnonymously();
+      if(error) throw error;
+    }
 
-const token = currentSession.session?.access_token;
+    const {data:currentSession,error:currentError} =
+      await client.auth.getSession();
 
-if(!token) throw new Error("تعذر إنشاء جلسة الطالب");
+    if(currentError) throw currentError;
 
-const response = await fetch(
-SUPABASE_URL + "/functions/v1/student-login-v2",
-{
-method:"POST",
-headers:{
-"Content-Type":"application/json",
-"apikey":SUPABASE_PUBLISHABLE_KEY,
-"Authorization":"Bearer " + token
-},
-body:JSON.stringify({
-full_name:fullName,
-cohort_name:cohortName,
-activation_code:activationCode
-})
-}
-);
+    const token = currentSession.session?.access_token;
 
-const result = await response.json();
+    if(!token){
+      throw new Error("تعذر إنشاء جلسة الطالب");
+    }
 
-if(!response.ok){
-throw new Error(
-(result.error || "تعذر تسجيل الدخول") +
-"\nالتفاصيل: " + (result.details || "لا توجد") +
-"\nالاسم المرسل: " + (result.searched_name || "غير متاح")
-);
-}
+    // تسجيل الطالب
+    const loginResponse = await fetch(
+      SUPABASE_URL + "/functions/v1/student-login-v2",
+      {
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json",
+          "apikey":SUPABASE_PUBLISHABLE_KEY,
+          "Authorization":"Bearer " + token
+        },
+        body:JSON.stringify({
+          full_name:fullName,
+          cohort_name:cohortName,
+          activation_code:activationCode
+        })
+      }
+    );
 
-message.textContent = "تم تسجيل الطالب بنجاح";
+    const loginResult = await loginResponse.json();
 
-}catch(error){
-message.textContent = error.message || "حدث خطأ غير متوقع";
-}finally{
-button.disabled = false;
-}
+    if(!loginResponse.ok){
+      throw new Error(
+        (loginResult.error || "تعذر تسجيل الدخول") +
+        "\nالتفاصيل: " +
+        (loginResult.details || "لا توجد")
+      );
+    }
+
+    message.textContent = "تم تسجيل الطالب بنجاح";
+    document.getElementById("studentWelcome").textContent =
+      "أهلاً " + fullName + " - " + cohortName;
+
+    // تحميل مواد الطالب
+    subjectsBox.classList.remove("hidden");
+    subjectMessage.textContent = "جاري تحميل المواد...";
+
+    const subjectsResponse = await fetch(
+      SUPABASE_URL + "/functions/v1/student-subjects",
+      {
+        method:"GET",
+        headers:{
+          "apikey":SUPABASE_PUBLISHABLE_KEY,
+          "Authorization":"Bearer " + token
+        }
+      }
+    );
+
+    const subjectsResult = await subjectsResponse.json();
+
+    if(!subjectsResponse.ok){
+      throw new Error(
+        subjectsResult.error || "تعذر تحميل المواد"
+      );
+    }
+
+    const subjects = subjectsResult.subjects || [];
+
+    subjectsList.replaceChildren();
+
+    if(subjects.length === 0){
+      subjectMessage.textContent =
+        "تم تسجيل الدخول، لكن لا توجد مواد مضافة لهذه الفرقة حتى الآن.";
+    }else{
+      subjectMessage.textContent =
+        "اختار المادة التي تريدها:";
+
+      subjects.forEach(function(subject){
+        const item = document.createElement("div");
+        item.className = "subject";
+        item.textContent = subject.name;
+        subjectsList.appendChild(item);
+      });
+    }
+
+  }catch(error){
+    message.textContent =
+      error.message || "حدث خطأ غير متوقع";
+  }finally{
+    button.disabled = false;
+  }
 
 });
 </script>
+
 </body>
 </html>
