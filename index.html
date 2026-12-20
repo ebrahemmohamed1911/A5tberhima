@@ -1,1 +1,135 @@
 
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A5tberhima</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial;background:#f1f5f9;margin:0;padding:20px}
+.box{max-width:440px;margin:45px auto;background:white;padding:25px;border-radius:16px;box-shadow:0 5px 20px #0001}
+h2{text-align:center;color:#174477}
+p{text-align:center;color:#555}
+input,select,button{width:100%;padding:14px;margin:9px 0;border:1px solid #ddd;border-radius:9px;font-size:16px}
+button{background:#174477;color:white;border:0;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.6}
+#message{line-height:1.8}
+</style>
+</head>
+<body>
+
+<div class="box">
+<h2>📚 A5tberhima</h2>
+<p>منصة الاختبارات التجريبية</p>
+
+<input id="fullName" placeholder="الاسم بالكامل">
+
+<select id="cohort">
+<option value="">اختر الفرقة</option>
+<option>الفرقة الأولى</option>
+<option>الفرقة الثانية</option>
+<option>الفرقة الثالثة</option>
+</select>
+
+<input id="activationCode" type="password" placeholder="كود التفعيل">
+
+<button id="loginBtn">تسجيل الدخول</button>
+<p id="message"></p>
+</div>
+
+<script>
+const SUPABASE_URL =
+"https://ahrzmwjkhfapoxpzumlh.supabase.co";
+
+const SUPABASE_PUBLISHABLE_KEY =
+"sb_publishable_YwGk6hJa7crG11XQeZZ_3Q_gNloCS12";
+
+const client = supabase.createClient(
+SUPABASE_URL,
+SUPABASE_PUBLISHABLE_KEY
+);
+
+const button = document.getElementById("loginBtn");
+const message = document.getElementById("message");
+
+button.addEventListener("click", async function(){
+
+const fullName = document.getElementById("fullName").value.trim();
+const cohortName = document.getElementById("cohort").value;
+const activationCode = document.getElementById("activationCode").value.trim();
+
+if(!fullName || !cohortName || !activationCode){
+message.textContent = "من فضلك أكمل جميع البيانات";
+return;
+}
+
+button.disabled = true;
+message.textContent = "جاري تسجيل الدخول...";
+
+try{
+
+let {data: sessionData,error: sessionError} =
+await client.auth.getSession();
+
+if(sessionError) throw sessionError;
+
+if(!sessionData.session){
+
+const {data,error} = await client.auth.signInAnonymously();
+
+if(error) throw error;
+
+}
+
+const {data: currentSession,error: currentError} =
+await client.auth.getSession();
+
+if(currentError) throw currentError;
+
+const token = currentSession.session?.access_token;
+
+if(!token) throw new Error("تعذر إنشاء جلسة الطالب");
+
+const response = await fetch(
+SUPABASE_URL + "/functions/v1/student-login-v2",
+{
+method:"POST",
+headers:{
+"Content-Type":"application/json",
+"apikey":SUPABASE_PUBLISHABLE_KEY,
+"Authorization":"Bearer " + token
+},
+body:JSON.stringify({
+full_name:fullName,
+cohort_name:cohortName,
+activation_code:activationCode
+})
+}
+);
+
+const result = await response.json();
+
+if(!response.ok){
+throw new Error(result.error || "تعذر تسجيل الدخول");
+}
+
+message.textContent = "تم تسجيل الطالب بنجاح";
+
+}catch(error){
+
+message.textContent = error.message || "حدث خطأ غير متوقع";
+
+}finally{
+
+button.disabled = false;
+
+}
+
+});
+</script>
+
+</body>
+</html>
+
