@@ -11,15 +11,14 @@
 body{font-family:Arial;background:#f1f5f9;margin:0;padding:20px}
 .box{max-width:440px;margin:45px auto;background:white;padding:25px;border-radius:16px;box-shadow:0 5px 20px #0001}
 h2{text-align:center;color:#174477}
-p{text-align:center;color:#555}
+p{text-align:center;color:#555;line-height:1.8}
 input,select,button{width:100%;padding:14px;margin:9px 0;border:1px solid #ddd;border-radius:9px;font-size:16px}
 button{background:#174477;color:white;border:0;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.6}
-#message{line-height:1.8}
+#message{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
-
 <div class="box">
 <h2>📚 A5tberhima</h2>
 <p>منصة الاختبارات التجريبية</p>
@@ -28,9 +27,9 @@ button:disabled{opacity:.6}
 
 <select id="cohort">
 <option value="">اختر الفرقة</option>
-<option>الفرقة الأولى</option>
-<option>الفرقة الثانية</option>
-<option>الفرقة الثالثة</option>
+<option value="الفرقة الأولى">الفرقة الأولى</option>
+<option value="الفرقة الثانية">الفرقة الثانية</option>
+<option value="الفرقة الثالثة">الفرقة الثالثة</option>
 </select>
 
 <input id="activationCode" type="password" placeholder="كود التفعيل">
@@ -76,11 +75,8 @@ await client.auth.getSession();
 if(sessionError) throw sessionError;
 
 if(!sessionData.session){
-
-const {data,error} = await client.auth.signInAnonymously();
-
+const {error} = await client.auth.signInAnonymously();
 if(error) throw error;
-
 }
 
 const {data: currentSession,error: currentError} =
@@ -112,24 +108,22 @@ activation_code:activationCode
 const result = await response.json();
 
 if(!response.ok){
-throw new Error(result.error || "تعذر تسجيل الدخول");
+throw new Error(
+(result.error || "تعذر تسجيل الدخول") +
+"\nالتفاصيل: " + (result.details || "لا توجد") +
+"\nالاسم المرسل: " + (result.searched_name || "غير متاح")
+);
 }
 
 message.textContent = "تم تسجيل الطالب بنجاح";
 
 }catch(error){
-
 message.textContent = error.message || "حدث خطأ غير متوقع";
-
 }finally{
-
 button.disabled = false;
-
 }
 
 });
 </script>
-
 </body>
 </html>
-
